@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Memorama AFrame - Cielo Azul</title>
+  <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+  <script>
+    let primera = null, segunda = null, bloqueado = false;
+    let oportunidades = 7, pares = 0, totalPares = 4;
+    let tiempoRestante = 45, cronometroIniciado = false, intervalo;
+
+    function mezclar(array) { return array.sort(() => Math.random() - 0.5); }
+
+    function iniciarTiempo() {
+      if (!cronometroIniciado) {
+        cronometroIniciado = true;
+        intervalo = setInterval(() => {
+          tiempoRestante--;
+          const timerEl = document.querySelector('#timer');
+          timerEl.setAttribute('value', 'Tiempo: ' + tiempoRestante + 's');
+          if (tiempoRestante <= 10) timerEl.setAttribute('color', '#FF0000');
+          if (tiempoRestante <= 0) {
+            clearInterval(intervalo);
+            alert('⏰ ¡TIEMPO AGOTADO!');
+            location.reload();
+          }
+        }, 1000);
+      }
+    }
+
+    AFRAME.registerComponent('carta', {
+      schema: { valor: { type: 'int' } },
+      init: function() {
+        this.volteada = false;
+        // Se activa por el "fuse" del cursor (mirada)
+        this.el.addEventListener('click', () => {
+          if (bloqueado || this.volteada || this.el === primera || tiempoRestante <= 0) return;
+          iniciarTiempo(); 
+          this.voltear();
+          if (!primera) { primera = this.el; } 
+          else { segunda = this.el; bloqueado = true; verificar(); }
+        });
+      },
+      voltear: function() {
+        this.volteada = true;
+        this.el.setAttribute('animation', { property: 'rotation', to: '0 180 0', dur: 400 });
+      },
+      volver: function() {
+        this.volteada = false;
+        this.el.setAttribute('animation', { property: 'rotation', to: '0 0 0', dur: 400 });
+      }
+    });
+
+    function verificar() {
+      let v1 = primera.getAttribute('carta').valor;
+      let v2 = segunda.getAttribute('carta').valor;
+      if (v1 === v2) {
+        pares++; bloqueado = false; primera = null; segunda = null;
+        if (pares === totalPares) {
+          clearInterval(intervalo);
+          setTimeout(() => alert('🏆 ¡VICTORIA!'), 500);
+        }
+      } else {
+        oportunidades--;
+        document.querySelector('#vidas').setAttribute('value', 'Vidas: ' + oportunidades);
+        setTimeout(() => {
+          primera.components.carta.volver();
+          segunda.components.carta.volver();
+          bloqueado = false; primera = null; segunda = null;
+        }, 1000);
+        if (oportunidades === 0) {
+          clearInterval(intervalo);
+          setTimeout(() => { alert('💀 SIN VIDAS'); location.reload(); }, 1100);
+        }
+      }
+    }
+
+    window.addEventListener('load', () => {
+      const escena = document.querySelector('a-scene');
+      let valores = mezclar([1, 1, 2, 2, 3, 3, 4, 4]);
+      valores.forEach((valor, i) => {
+        const fila = Math.floor(i / 4);
+        const col = i % 4;
+        const carta = document.createElement('a-entity');
+        carta.setAttribute('position', `${(col - 1.5) * 1.3} ${1.5 - fila * 1.7} -3`);
+        carta.setAttribute('carta', 'valor:' + valor);
+
+        const back = document.createElement('a-plane');
+        back.setAttribute('width', '1'); back.setAttribute('height', '1.4');
+        back.setAttribute('position', '0 0 0.01');
+        back.setAttribute('material', 'src: #backImg; shader: flat');
+
+        const front = document.createElement('a-plane');
+        front.setAttribute('width', '1'); front.setAttribute('height', '1.4');
+        front.setAttribute('position', '0 0 -0.01');
+        front.setAttribute('rotation', '0 180 0');
+        const colores = ['#f44336', '#4caf50', '#2196f3', '#9c27b0'];
+        front.setAttribute('material', `src: #img${valor}; shader: flat; color: ${colores[valor-1]}`);
+
+        carta.appendChild(back);
+        carta.appendChild(front);
+        escena.appendChild(carta);
+      });
+    });
+  </script>
+</head>
+<body>
+  <a-scene background="color: #87CEEB">
+    <a-assets>
+      <img id="backImg" src="https://picsum.photos/id/237/200/300" crossorigin="anonymous">
+      <img id="img1" src="https://picsum.photos/id/1011/200/300" crossorigin="anonymous">
+      <img id="img2" src="https://picsum.photos/id/1012/200/300" crossorigin="anonymous">
+      <img id="img3" src="https://picsum.photos/id/1025/200/300" crossorigin="anonymous">
+      <img id="img4" src="https://picsum.photos/id/1074/200/300" crossorigin="anonymous">
+    </a-assets>
+
+    <a-camera position="0 1 4">
+      <a-cursor fuse="true" fuse-timeout="1000" color="white" 
+                animation__fusing="property: scale; from: 1 1 1; to: 0.1 0.1 0.1; dur: 1000; startEvents: fusing">
+      </a-cursor>
+    </a-camera>
+
+    <a-text id="vidas" value="Vidas: 7" position="-2 3.2 -3" color="#D32F2F" width="6" font="mozillavr"></a-text>
+    <a-text id="timer" value="Tiempo: 45s" position="0.5 3.2 -3" color="#1B5E20" width="6" font="mozillavr"></a-text>
+  </a-scene>
+</body>
+</html>
